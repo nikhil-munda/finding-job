@@ -1,4 +1,4 @@
-# Job hunt
+# InternScout
 
 Three agents (scout, resume, prep) run from the `/job` skill. The main session shows results and asks before the next step.
 
