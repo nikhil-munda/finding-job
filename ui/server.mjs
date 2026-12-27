@@ -147,4 +147,4 @@ async function handle(req, res) {
 }
 
 createServer((req, res) => handle(req, res).catch((e) => send(res, 400, { error: e.message })))
-  .listen(PORT, '127.0.0.1', () => console.log(`InternScout: http://localhost:${PORT}`));
+  .listen(PORT, '127.0.0.1', () => console.log(`Finding Job: http://localhost:${PORT}`));
