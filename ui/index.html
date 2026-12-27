@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Hunt</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#66707d; --line:#dfe3e8; --accent:#2f5bd7; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171c; --card:#1d2127; --text:#e7eaee; --muted:#98a2ae; --line:#323843; --accent:#7ea0ff; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:860px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { margin:0 0 12px; font-size:22px; }
+  nav { display:flex; gap:6px; margin-bottom:16px; }
+  button, select, input, textarea { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+  button { cursor:pointer; }
+  button.primary, nav button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .muted { color:var(--muted); }
+  .fit { margin-left:auto; font-weight:600; }
+  a { color:var(--accent); }
+  label { display:block; margin-bottom:10px; }
+  label input, label textarea { display:block; width:100%; margin-top:4px; }
+  pre { white-space:pre-wrap; max-height:320px; overflow:auto; margin:8px 0 0; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Job Hunt</h1>
+  <nav>
+    <button data-tab="jobs" class="on">Jobs</button>
+    <button data-tab="setup">Setup</button>
+  </nav>
+
+  <p id="msg" class="muted" role="status"></p>
+  <div id="runbox" class="card" hidden><b id="runtitle"></b><pre id="runout"></pre></div>
+
+  <section id="jobs">
+    <div class="row" style="margin-bottom:12px">
+      <button class="primary" data-run="auto">Find jobs and draft applications</button>
+      <button data-run="find">Find only</button>
+      <select id="filter" aria-label="Filter by status"><option value="">All statuses</option></select>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <section id="setup" hidden>
+    <div class="card">
+      <b>Resume</b>
+      <p class="muted" id="resumestate"></p>
+      <input type="file" id="resume" accept="application/pdf">
+    </div>
+    <form class="card" id="prefs">
+      <label>Graduation year<input name="year"></label>
+      <label>Looking for<input name="looking" placeholder="internships, fresher roles"></label>
+      <label>Roles<input name="roles" placeholder="backend, AI engineer"></label>
+      <label>Cities<input name="cities" placeholder="Pune, Bangalore, Remote"></label>
+      <label>Company type<input name="company" placeholder="any"></label>
+      <label>Notes (CGPA, start date, deal-breakers)<textarea name="notes" rows="4"></textarea></label>
+      <button class="primary">Save</button>
+    </form>
+  </section>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let state, prefsLoaded = false, wasRunning = false;
+
+// Text is always set with textContent: job data comes from the web.
+function el(tag, props = {}, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids.filter(Boolean));
+  return n;
+}
+async function post(url, data, raw) {
+  const res = await fetch(url, { method: 'POST', headers: { 'x-job-ui': '1' }, body: raw ? data : JSON.stringify(data) });
+  const out = await res.json();
+  if (!res.ok) throw new Error(out.error);
+  return out;
+}
+const say = (t) => { $('#msg').textContent = t; };
+const act = async (fn) => { try { say(''); await fn(); await load(); } catch (e) { say(e.message); } };
+
+function card(job) {
+  const run = (action) => act(() => post('/api/run', { action, folder: job.Folder }));
+  const status = el('select', { ariaLabel: 'Status' }, ...state.statuses.map((s) => el('option', { textContent: s })));
+  status.value = job.Status;
+  status.onchange = () => act(() => post('/api/status', { folder: job.Folder, status: status.value }));
+  const link = /^https?:\/\//.test(job.Link) && el('a', { href: job.Link, target: '_blank', rel: 'noopener noreferrer', textContent: 'Apply page' });
+  return el('div', { className: 'card' },
+    el('div', { className: 'row' }, el('b', { textContent: `${job.Company}: ${job.Role}` }), el('span', { className: 'fit', textContent: job.Fit ? `${job.Fit}% fit` : '' })),
+    el('div', { className: 'muted', textContent: [job.Location, job.Deadline && `Apply by ${job.Deadline}`, job.Notes].filter(Boolean).join(' · ') }),
+    el('div', { className: 'row' }, ...job.files.map((f) => el('a', { href: `/file?job=${job.Folder}&name=${encodeURIComponent(f)}`, target: '_blank', textContent: f }))),
+    el('div', { className: 'row', style: 'margin-top:8px' }, status, link,
+      el('button', { textContent: 'Check if open', onclick: () => act(async () => say(`${job.Company}: ${(await post('/api/check', { folder: job.Folder })).message}`)) }),
+      el('button', { textContent: 'Tailor resume', disabled: state.run.running, onclick: () => run('apply') }),
+      el('button', { textContent: 'Interview prep', disabled: state.run.running, onclick: () => run('prep') })));
+}
+
+function render() {
+  const f = $('#filter');
+  if (f.options.length === 1) f.append(...state.statuses.map((s) => el('option', { textContent: s })));
+  const jobs = state.jobs.filter((j) => !f.value || j.Status === f.value).sort((a, b) => (+b.Fit || 0) - (+a.Fit || 0));
+  $('#list').replaceChildren(...(jobs.length ? jobs.map(card) : [el('p', { className: 'muted', textContent: 'No jobs yet. Fill in Setup, then click Find jobs.' })]));
+  $('#resumestate').textContent = state.hasResume ? 'A resume is saved. Choose a file to replace it.' : 'No resume yet. Upload a PDF.';
+  if (!prefsLoaded) { for (const [k, v] of Object.entries(state.prefs)) $('#prefs').elements[k].value = v; prefsLoaded = true; }
+  const r = state.run;
+  $('#runbox').hidden = !r.command;
+  $('#runtitle').textContent = r.running ? `Running "/job ${r.command}". This can take several minutes.` : `Finished "/job ${r.command}"`;
+  $('#runout').textContent = r.output;
+  document.querySelectorAll('[data-run]').forEach((b) => { b.disabled = r.running; });
+}
+
+async function load() {
+  state = await (await fetch('/api/state')).json();
+  wasRunning = state.run.running;
+  render();
+}
+document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach((o) => { o.classList.toggle('on', o === b); $(`#${o.dataset.tab}`).hidden = o !== b; });
+});
+document.querySelectorAll('[data-run]').forEach((b) => b.onclick = () => act(() => post('/api/run', { action: b.dataset.run })));
+$('#filter').onchange = render;
+$('#resume').onchange = (e) => act(async () => { await post('/api/resume', e.target.files[0], true); say('Resume saved.'); });
+$('#prefs').onsubmit = (e) => { e.preventDefault(); act(async () => { await post('/api/prefs', Object.fromEntries(new FormData(e.target))); say('Preferences saved.'); }); };
+load();
+setInterval(() => { if (wasRunning) load(); }, 3000);
+</script>
+</body>
+</html>

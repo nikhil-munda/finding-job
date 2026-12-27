@@ -1,0 +1,6 @@
+.env
+.DS_Store
+profile/
+jobs/
+tracker.csv
+.claude/settings.local.json

@@ -1,0 +1,11 @@
+{
+  "name": "Your Name", "email": "you@example.com", "phone": "+91 00000 00000", "graduationYear": 2027,
+  "links": [["GitHub", "https://github.com/your-handle"]],
+  "summary": "Final-year Computer Science student with a software development internship.",
+  "education": { "degree": "B.Tech, Computer Science", "school": "Your College", "years": "2023 - 2027", "coursework": "Data Structures, Algorithms, DBMS" },
+  "experience": [{ "title": "Software Intern, Example Co", "dates": "Jan - Apr 2026", "place": "Remote", "bullets": ["Built REST APIs in Node.js."] }],
+  "projects": [{ "name": "Example Project", "stack": "Python, FastAPI, PostgreSQL", "link": "https://github.com/your-handle/example", "bullets": ["What it does and the result."] }],
+  "skills": { "Languages": ["Python", "JavaScript"], "Backend": ["Node.js", "FastAPI", "REST APIs"], "Tools": ["Git", "Docker"] },
+  "achievements": ["An achievement you can defend in an interview."],
+  "keywords": ["python", "javascript", "node", "node.js", "fastapi", "rest", "sql", "git", "docker", "backend", "api"]
+}
