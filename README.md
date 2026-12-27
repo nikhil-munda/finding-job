@@ -1,5 +1,7 @@
 # Finding Job
 
+![Demo: a tailored resume for four kinds of job application, using a fictional candidate and companies](demo/demo.gif)
+
 A local, agentic job-hunt assistant for internships and entry-level roles, built on Claude Code. It finds openings, scores them against your resume, tailors a resume and cover letter, and prepares you for interviews. **It never applies or sends anything. You do that.**
 
 ## Requirements
